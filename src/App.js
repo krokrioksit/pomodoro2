@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { View, Text, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import LoginScreen from './screens/LoginScreen';
@@ -13,6 +14,7 @@ import UserSearchScreen from './screens/UserSearchScreen';
 import UserProfileScreen from './screens/UserProfileScreen';
 import GroupRankingScreen from './screens/GroupRankingScreen';
 import AdminScreen from './screens/AdminScreen';
+import FeedbackScreen from './screens/FeedbackScreen';
 import authService from './services/authService';
 
 const Stack = createStackNavigator();
@@ -20,19 +22,34 @@ const Stack = createStackNavigator();
 export default function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    checkAuth();
+    // Oturum bilgisini temizle
+    const clearAuth = async () => {
+      await authService.logout();
+      setIsLoggedIn(false);
+      setLoading(false);
+    };
+    clearAuth();
   }, []);
 
-  const checkAuth = async () => {
-    const user = await authService.getCurrentUser();
-    setIsLoggedIn(!!user);
-    setLoading(false);
-  };
-
   if (loading) {
-    return null;
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#1a1a2e' }}>
+        <ActivityIndicator size="large" color="#e94560" />
+        <Text style={{ color: '#fff', marginTop: 20 }}>Yükleniyor...</Text>
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#1a1a2e' }}>
+        <Text style={{ color: '#e94560', fontSize: 18, marginBottom: 10 }}>Hata!</Text>
+        <Text style={{ color: '#fff' }}>{error}</Text>
+      </View>
+    );
   }
 
   return (
@@ -57,7 +74,7 @@ export default function App() {
         <Stack.Screen 
           name="Home" 
           component={HomeScreen}
-          options={{ title: 'Pomodoro' }}
+          options={{ title: 'FocusFlow' }}
         />
         <Stack.Screen 
           name="Timer" 
@@ -108,6 +125,11 @@ export default function App() {
           name="Admin" 
           component={AdminScreen}
           options={{ title: 'Admin Paneli' }}
+        />
+        <Stack.Screen 
+          name="Feedback" 
+          component={FeedbackScreen}
+          options={{ title: 'Geri Bildirim' }}
         />
       </Stack.Navigator>
     </NavigationContainer>

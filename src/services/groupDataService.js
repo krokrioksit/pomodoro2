@@ -1,32 +1,10 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import apiService from './apiService';
 
 class GroupDataService {
   async joinGroup(userId, groupId) {
     try {
-      const memberships = await this.getUserGroupMemberships(userId);
-      
-      // Kullanıcı zaten bu grupta mı?
-      if (memberships.some(m => m.groupId === groupId)) {
-        return { success: false, message: 'Zaten bu gruptasınız' };
-      }
-      
-      // Kullanıcı 5 gruptan fazlasında mı?
-      if (memberships.length >= 5) {
-        return { success: false, message: 'En fazla 5 grupta bulunabilirsiniz' };
-      }
-      
-      // Gruba katıl
-      memberships.push({
-        groupId,
-        joinedAt: Date.now()
-      });
-      
-      await AsyncStorage.setItem(`groupMemberships_${userId}`, JSON.stringify(memberships));
-      
-      // Grup üye sayısını artır
-      await this.incrementMemberCount(groupId);
-      
-      return { success: true, message: 'Gruba katıldınız' };
+      const response = await apiService.joinGroup(userId, groupId);
+      return response;
     } catch (error) {
       console.error('Gruba katılınamadı:', error);
       return { success: false, message: 'Bir hata oluştu' };
@@ -35,15 +13,8 @@ class GroupDataService {
 
   async leaveGroup(userId, groupId) {
     try {
-      const memberships = await this.getUserGroupMemberships(userId);
-      const filtered = memberships.filter(m => m.groupId !== groupId);
-      
-      await AsyncStorage.setItem(`groupMemberships_${userId}`, JSON.stringify(filtered));
-      
-      // Grup üye sayısını azalt
-      await this.decrementMemberCount(groupId);
-      
-      return { success: true, message: 'Gruptan ayrıldınız' };
+      const response = await apiService.leaveGroup(userId, groupId);
+      return response;
     } catch (error) {
       console.error('Gruptan ayrılınamadı:', error);
       return { success: false, message: 'Bir hata oluştu' };
@@ -52,8 +23,8 @@ class GroupDataService {
 
   async getUserGroupMemberships(userId) {
     try {
-      const data = await AsyncStorage.getItem(`groupMemberships_${userId}`);
-      return data ? JSON.parse(data) : [];
+      const response = await apiService.getUserGroups(userId);
+      return response.success ? response.groups : [];
     } catch (error) {
       console.error('Grup üyelikleri yüklenemedi:', error);
       return [];
@@ -62,23 +33,8 @@ class GroupDataService {
 
   async getGroupMembers(groupId) {
     try {
-      // Tüm kullanıcıların grup üyeliklerini kontrol et
-      const allUsers = await AsyncStorage.getItem('users');
-      const users = allUsers ? JSON.parse(allUsers) : [];
-      
-      const members = [];
-      for (const user of users) {
-        const memberships = await this.getUserGroupMemberships(user.id);
-        if (memberships.some(m => m.groupId === groupId)) {
-          members.push({
-            userId: user.id,
-            username: user.username,
-            joinedAt: memberships.find(m => m.groupId === groupId)?.joinedAt
-          });
-        }
-      }
-      
-      return members;
+      const response = await apiService.getGroupMembers(groupId);
+      return response.success ? response.members : [];
     } catch (error) {
       console.error('Grup üyeleri yüklenemedi:', error);
       return [];
@@ -88,12 +44,15 @@ class GroupDataService {
   async createGroup(groupData) {
     try {
       console.log('createGroup çağrıldı:', groupData);
-      const groups = await this.getAllGroups();
-      console.log('Mevcut gruplar:', groups);
-      groups.push(groupData);
-      await AsyncStorage.setItem('groups', JSON.stringify(groups));
-      console.log('Grup kaydedildi, yeni toplam:', groups.length);
-      return true;
+      const response = await apiService.createGroup(
+        groupData.name,
+        groupData.description,
+        groupData.maxMembers,
+        groupData.createdBy,
+        groupData.creatorName
+      );
+      console.log('Grup oluşturma yanıtı:', response);
+      return response.success;
     } catch (error) {
       console.error('Grup oluşturulamadı:', error);
       return false;
@@ -102,8 +61,8 @@ class GroupDataService {
 
   async getAllGroups() {
     try {
-      const groupsData = await AsyncStorage.getItem('groups');
-      return groupsData ? JSON.parse(groupsData) : [];
+      const response = await apiService.getAllGroups();
+      return response.success ? response.groups : [];
     } catch (error) {
       console.error('Gruplar yüklenemedi:', error);
       return [];
@@ -112,63 +71,21 @@ class GroupDataService {
 
   async getGroupById(groupId) {
     try {
-      const groups = await this.getAllGroups();
-      return groups.find(g => g.id === groupId);
+      const response = await apiService.getGroup(groupId);
+      return response.success ? response.group : null;
     } catch (error) {
       console.error('Grup bulunamadı:', error);
       return null;
     }
   }
 
-  async updateGroup(groupId, updates) {
-    try {
-      const groups = await this.getAllGroups();
-      const index = groups.findIndex(g => g.id === groupId);
-      
-      if (index !== -1) {
-        groups[index] = { ...groups[index], ...updates };
-        await AsyncStorage.setItem('groups', JSON.stringify(groups));
-        return true;
-      }
-      
-      return false;
-    } catch (error) {
-      console.error('Grup güncellenemedi:', error);
-      return false;
-    }
-  }
-
   async deleteGroup(groupId) {
     try {
-      const groups = await this.getAllGroups();
-      const filtered = groups.filter(g => g.id !== groupId);
-      await AsyncStorage.setItem('groups', JSON.stringify(filtered));
-      return true;
+      const response = await apiService.deleteGroup(groupId);
+      return response.success;
     } catch (error) {
       console.error('Grup silinemedi:', error);
       return false;
-    }
-  }
-
-  async incrementMemberCount(groupId) {
-    try {
-      const group = await this.getGroupById(groupId);
-      if (group) {
-        await this.updateGroup(groupId, { members: (group.members || 0) + 1 });
-      }
-    } catch (error) {
-      console.error('Üye sayısı artırılamadı:', error);
-    }
-  }
-
-  async decrementMemberCount(groupId) {
-    try {
-      const group = await this.getGroupById(groupId);
-      if (group && group.members > 0) {
-        await this.updateGroup(groupId, { members: group.members - 1 });
-      }
-    } catch (error) {
-      console.error('Üye sayısı azaltılamadı:', error);
     }
   }
 }

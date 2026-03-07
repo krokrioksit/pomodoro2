@@ -52,30 +52,30 @@ export default function LoginScreen({ navigation }) {
     }
 
     try {
-      if (isLogin) {
-        const user = await authService.login(email, password);
-        if (user) {
+      if (!isLogin) {
+        const result = await authService.login(email, password);
+        if (result.success) {
           navigation.replace('Home');
         } else {
-          alert('Hata: Email veya şifre hatalı');
+          alert('Hata: ' + result.message);
         }
       } else {
-        const user = await authService.register(email, password, username);
-        if (user) {
+        const result = await authService.register(email, password, username);
+        if (result.success) {
           alert('Başarılı: Hesap oluşturuldu!');
           navigation.replace('Home');
         } else {
-          alert('Hata: Bu email zaten kullanılıyor');
+          alert('Hata: ' + result.message);
         }
       }
     } catch (error) {
-      alert('Hata: Bir hata oluştu');
+      alert('Hata: Sunucuya bağlanılamadı. İnternet bağlantınızı ve sunucu durumunu kontrol edin.');
     }
   };
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>🍅 Pomodoro</Text>
+      <Text style={styles.title}>🍅 FocusFlow</Text>
       <Text style={styles.subtitle}>
         {isLogin ? 'Giriş Yap' : 'Hesap Oluştur'}
       </Text>

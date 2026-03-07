@@ -22,11 +22,16 @@ export default function HomeScreen({ navigation }) {
     completedToday: false
   });
   const [refreshKey, setRefreshKey] = useState(0);
+  const [showAdminButton, setShowAdminButton] = useState(false);
+
+  // Admin IP kontrolü
+  const ADMIN_IP = '192.168.1.100'; // Sizin IP adresiniz
 
   useEffect(() => {
     loadStatistics();
     loadStreakData();
     setupDailyNotifications();
+    checkAdminAccess();
     
     const unsubscribe = navigation.addListener('focus', () => {
       loadStatistics();
@@ -37,6 +42,28 @@ export default function HomeScreen({ navigation }) {
 
     return unsubscribe;
   }, [navigation]);
+
+  const checkAdminAccess = async () => {
+    try {
+      // IP adresini kontrol et
+      const response = await fetch('https://api.ipify.org?format=json');
+      const data = await response.json();
+      const userIP = data.ip;
+      
+      console.log('Kullanıcı IP:', userIP);
+      console.log('Admin IP:', ADMIN_IP);
+      
+      if (userIP === ADMIN_IP) {
+        setShowAdminButton(true);
+      } else {
+        setShowAdminButton(false);
+      }
+    } catch (error) {
+      console.error('IP kontrolü yapılamadı:', error);
+      // Hata durumunda admin butonunu gizle
+      setShowAdminButton(false);
+    }
+  };
 
   const loadStatistics = async () => {
     const statistics = await storageService.getStatistics();
@@ -105,7 +132,9 @@ export default function HomeScreen({ navigation }) {
         data={POMODORO_TEMPLATES}
         renderItem={renderTemplate}
         keyExtractor={item => item.id}
-        style={styles.list}
+        horizontal
+        showsHorizontalScrollIndicator={true}
+        style={[styles.list, { maxHeight: 140 }]}
       />
 
       <TouchableOpacity
@@ -139,18 +168,27 @@ export default function HomeScreen({ navigation }) {
       </View>
 
       <TouchableOpacity
+        style={styles.feedbackButton}
+        onPress={() => navigation.navigate('Feedback')}
+      >
+        <Text style={styles.feedbackButtonText}>💬 Geri Bildirim</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
         style={styles.settingsButton}
         onPress={() => navigation.navigate('Settings')}
       >
         <Text style={styles.settingsButtonText}>⚙️ Ayarlar</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity
-        style={styles.adminButton}
-        onPress={() => navigation.navigate('Admin')}
-      >
-        <Text style={styles.adminButtonText}>🔐 Admin</Text>
-      </TouchableOpacity>
+      {showAdminButton && (
+        <TouchableOpacity
+          style={styles.adminButton}
+          onPress={() => navigation.navigate('Admin')}
+        >
+          <Text style={styles.adminButtonText}>🔐 Admin</Text>
+        </TouchableOpacity>
+      )}
 
       <TouchableOpacity
         style={styles.logoutButton}
@@ -275,6 +313,20 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     textAlign: 'center',
+  },
+  feedbackButton: {
+    backgroundColor: '#0f3460',
+    padding: 15,
+    borderRadius: 10,
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: '#e94560',
+  },
+  feedbackButtonText: {
+    color: '#e94560',
+    fontSize: 16,
+    textAlign: 'center',
+    fontWeight: '600',
   },
   adminButton: {
     backgroundColor: '#8b5cf6',

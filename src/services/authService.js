@@ -1,58 +1,50 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import apiService from './apiService';
 
 class AuthService {
   constructor() {
     this.currentUser = null;
   }
 
-  async register(email, password, username) {
+  async register(email, password, username, kvkkAccepted = true) {
     try {
-      const users = await this.getAllUsers();
+      const response = await apiService.register(email, password, username, kvkkAccepted);
       
-      if (users.find(u => u.email === email)) {
-        return null;
+      if (response.success) {
+        await apiService.setToken(response.token);
+        this.currentUser = response.user;
+        await AsyncStorage.setItem('currentUser', JSON.stringify(response.user));
+        return { success: true, user: response.user };
       }
-
-      const newUser = {
-        id: Date.now().toString(),
-        email,
-        password,
-        username,
-        createdAt: Date.now()
-      };
-
-      users.push(newUser);
-      await AsyncStorage.setItem('users', JSON.stringify(users));
-      await AsyncStorage.setItem('currentUser', JSON.stringify(newUser));
-      this.currentUser = newUser;
       
-      return newUser;
+      return { success: false, message: response.message || 'Kayıt başarısız' };
     } catch (error) {
       console.error('Kayıt hatası:', error);
-      return null;
+      return { success: false, message: error.message || 'Sunucu bağlantı hatası' };
     }
   }
 
   async login(email, password) {
     try {
-      const users = await this.getAllUsers();
-      const user = users.find(u => u.email === email && u.password === password);
+      const response = await apiService.login(email, password);
       
-      if (user) {
-        await AsyncStorage.setItem('currentUser', JSON.stringify(user));
-        this.currentUser = user;
-        return user;
+      if (response.success) {
+        await apiService.setToken(response.token);
+        this.currentUser = response.user;
+        await AsyncStorage.setItem('currentUser', JSON.stringify(response.user));
+        return { success: true, user: response.user };
       }
       
-      return null;
+      return { success: false, message: response.message || 'Giriş başarısız' };
     } catch (error) {
       console.error('Giriş hatası:', error);
-      return null;
+      return { success: false, message: error.message || 'Sunucu bağlantı hatası' };
     }
   }
 
   async logout() {
     try {
+      await apiService.clearToken();
       await AsyncStorage.removeItem('currentUser');
       this.currentUser = null;
     } catch (error) {
@@ -79,8 +71,8 @@ class AuthService {
 
   async getAllUsers() {
     try {
-      const usersData = await AsyncStorage.getItem('users');
-      return usersData ? JSON.parse(usersData) : [];
+      const response = await apiService.getAllUsers();
+      return response.success ? response.users : [];
     } catch (error) {
       console.error('Kullanıcılar yüklenemedi:', error);
       return [];
@@ -89,19 +81,13 @@ class AuthService {
 
   async updateUserBio(userId, bio) {
     try {
-      const users = await this.getAllUsers();
-      const userIndex = users.findIndex(u => u.id === userId);
+      const response = await apiService.updateProfile(userId, bio);
       
-      if (userIndex !== -1) {
-        users[userIndex].bio = bio;
-        await AsyncStorage.setItem('users', JSON.stringify(users));
-        
-        // Mevcut kullanıcıyı da güncelle
+      if (response.success) {
         if (this.currentUser && this.currentUser.id === userId) {
           this.currentUser.bio = bio;
           await AsyncStorage.setItem('currentUser', JSON.stringify(this.currentUser));
         }
-        
         return true;
       }
       

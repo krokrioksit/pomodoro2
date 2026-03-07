@@ -6,6 +6,31 @@ const cors = require('cors');
 
 const app = express();
 app.use(cors());
+app.use(express.json());
+
+// API Routes
+const authRoutes = require('./routes/auth');
+const pomodoroRoutes = require('./routes/pomodoro');
+const groupRoutes = require('./routes/groups');
+const streakRoutes = require('./routes/streak');
+const friendRoutes = require('./routes/friends');
+const invitationRoutes = require('./routes/invitations');
+const settingsRoutes = require('./routes/settings');
+const feedbackRoutes = require('./routes/feedback');
+
+app.use('/api/auth', authRoutes);
+app.use('/api/pomodoro', pomodoroRoutes);
+app.use('/api/groups', groupRoutes);
+app.use('/api/streak', streakRoutes);
+app.use('/api/friends', friendRoutes);
+app.use('/api/invitations', invitationRoutes);
+app.use('/api/settings', settingsRoutes);
+app.use('/api/feedback', feedbackRoutes);
+
+// Health check
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'OK', message: 'Sunucu çalışıyor' });
+});
 
 const server = http.createServer(app);
 const io = socketIo(server, {

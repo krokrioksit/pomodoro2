@@ -9,6 +9,8 @@ export default function AdminScreen({ navigation }) {
   const [groups, setGroups] = useState([]);
   const [pomodoroHistory, setPomodoroHistory] = useState([]);
   const [selectedTab, setSelectedTab] = useState('users');
+  const [selectedItems, setSelectedItems] = useState(new Set());
+  const [selectionMode, setSelectionMode] = useState(false);
 
   const ADMIN_PASSWORD = 'admin123'; // Şifreyi değiştirebilirsiniz
 
@@ -52,6 +54,54 @@ export default function AdminScreen({ navigation }) {
         console.error('Veriler silinemedi:', error);
         alert('Hata: Veriler silinemedi');
       }
+    }
+  };
+
+  const toggleSelection = (id) => {
+    const newSelected = new Set(selectedItems);
+    if (newSelected.has(id)) {
+      newSelected.delete(id);
+    } else {
+      newSelected.add(id);
+    }
+    setSelectedItems(newSelected);
+  };
+
+  const toggleSelectionMode = () => {
+    setSelectionMode(!selectionMode);
+    setSelectedItems(new Set());
+  };
+
+  const deleteSelectedItems = async () => {
+    if (selectedItems.size === 0) {
+      alert('Silinecek öğe seçilmedi!');
+      return;
+    }
+
+    const confirmed = window.confirm(`${selectedItems.size} öğeyi silmek istediğinize emin misiniz?`);
+    if (!confirmed) return;
+
+    try {
+      if (selectedTab === 'users') {
+        const filteredUsers = users.filter(user => !selectedItems.has(user.id));
+        await AsyncStorage.setItem('users', JSON.stringify(filteredUsers));
+        setUsers(filteredUsers);
+      } else if (selectedTab === 'groups') {
+        const filteredGroups = groups.filter(group => !selectedItems.has(group.id));
+        await AsyncStorage.setItem('groups', JSON.stringify(filteredGroups));
+        setGroups(filteredGroups);
+      } else if (selectedTab === 'history') {
+        const filteredHistory = pomodoroHistory.filter((item, index) => !selectedItems.has(index));
+        await AsyncStorage.setItem('pomodoroHistory', JSON.stringify(filteredHistory));
+        setPomodoroHistory(filteredHistory);
+      }
+
+      setSelectedItems(new Set());
+      setSelectionMode(false);
+      alert(`${selectedItems.size} öğe silindi!`);
+    } catch (error) {
+      console.error('Seçili öğeler silinemedi:', error);
+      alert('Hata: Seçili öğeler silinemedi');
     }
   };
 
@@ -108,29 +158,76 @@ export default function AdminScreen({ navigation }) {
       <View style={styles.tabs}>
         <TouchableOpacity
           style={[styles.tab, selectedTab === 'users' && styles.activeTab]}
-          onPress={() => setSelectedTab('users')}
+          onPress={() => {
+            setSelectedTab('users');
+            setSelectionMode(false);
+            setSelectedItems(new Set());
+          }}
         >
           <Text style={styles.tabText}>Kullanıcılar ({users.length})</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.tab, selectedTab === 'groups' && styles.activeTab]}
-          onPress={() => setSelectedTab('groups')}
+          onPress={() => {
+            setSelectedTab('groups');
+            setSelectionMode(false);
+            setSelectedItems(new Set());
+          }}
         >
           <Text style={styles.tabText}>Gruplar ({groups.length})</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.tab, selectedTab === 'history' && styles.activeTab]}
-          onPress={() => setSelectedTab('history')}
+          onPress={() => {
+            setSelectedTab('history');
+            setSelectionMode(false);
+            setSelectedItems(new Set());
+          }}
         >
           <Text style={styles.tabText}>Geçmiş ({pomodoroHistory.length})</Text>
         </TouchableOpacity>
+      </View>
+
+      {/* Seçim Modu Kontrolleri */}
+      <View style={styles.selectionControls}>
+        <TouchableOpacity
+          style={[styles.selectionBtn, selectionMode && styles.selectionBtnActive]}
+          onPress={toggleSelectionMode}
+        >
+          <Text style={styles.selectionBtnText}>
+            {selectionMode ? '❌ Seçimi İptal Et' : '✅ Seçim Modu'}
+          </Text>
+        </TouchableOpacity>
+        
+        {selectionMode && (
+          <TouchableOpacity
+            style={styles.deleteSelectedBtn}
+            onPress={deleteSelectedItems}
+          >
+            <Text style={styles.deleteSelectedBtnText}>
+              🗑️ Seçilenleri Sil ({selectedItems.size})
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       <ScrollView style={styles.content}>
         {selectedTab === 'users' && (
           <View>
             {users.map((user, index) => (
-              <View key={index} style={styles.card}>
+              <TouchableOpacity
+                key={index}
+                style={[
+                  styles.card,
+                  selectionMode && selectedItems.has(user.id) && styles.selectedCard
+                ]}
+                onPress={() => selectionMode && toggleSelection(user.id)}
+              >
+                {selectionMode && (
+                  <Text style={styles.selectionIndicator}>
+                    {selectedItems.has(user.id) ? '✅' : '⬜'}
+                  </Text>
+                )}
                 <Text style={styles.cardTitle}>👤 {user.username}</Text>
                 <Text style={styles.cardText}>Email: {user.email}</Text>
                 <Text style={styles.cardText}>ID: {user.id}</Text>
@@ -138,7 +235,7 @@ export default function AdminScreen({ navigation }) {
                 <Text style={styles.cardText}>
                   Kayıt: {new Date(user.createdAt).toLocaleString('tr-TR')}
                 </Text>
-              </View>
+              </TouchableOpacity>
             ))}
           </View>
         )}
@@ -146,7 +243,19 @@ export default function AdminScreen({ navigation }) {
         {selectedTab === 'groups' && (
           <View>
             {groups.map((group, index) => (
-              <View key={index} style={styles.card}>
+              <TouchableOpacity
+                key={index}
+                style={[
+                  styles.card,
+                  selectionMode && selectedItems.has(group.id) && styles.selectedCard
+                ]}
+                onPress={() => selectionMode && toggleSelection(group.id)}
+              >
+                {selectionMode && (
+                  <Text style={styles.selectionIndicator}>
+                    {selectedItems.has(group.id) ? '✅' : '⬜'}
+                  </Text>
+                )}
                 <Text style={styles.cardTitle}>🏢 {group.name}</Text>
                 <Text style={styles.cardText}>Açıklama: {group.description}</Text>
                 <Text style={styles.cardText}>Üye Sayısı: {group.members}</Text>
@@ -155,7 +264,7 @@ export default function AdminScreen({ navigation }) {
                 <Text style={styles.cardText}>
                   Oluşturulma: {new Date(group.createdAt).toLocaleString('tr-TR')}
                 </Text>
-              </View>
+              </TouchableOpacity>
             ))}
           </View>
         )}
@@ -163,7 +272,19 @@ export default function AdminScreen({ navigation }) {
         {selectedTab === 'history' && (
           <View>
             {pomodoroHistory.slice(-50).reverse().map((item, index) => (
-              <View key={index} style={styles.card}>
+              <TouchableOpacity
+                key={index}
+                style={[
+                  styles.card,
+                  selectionMode && selectedItems.has(index) && styles.selectedCard
+                ]}
+                onPress={() => selectionMode && toggleSelection(index)}
+              >
+                {selectionMode && (
+                  <Text style={styles.selectionIndicator}>
+                    {selectedItems.has(index) ? '✅' : '⬜'}
+                  </Text>
+                )}
                 <Text style={styles.cardTitle}>
                   🍅 {item.template} - {item.duration} dk
                 </Text>
@@ -173,7 +294,7 @@ export default function AdminScreen({ navigation }) {
                 <Text style={styles.cardText}>
                   Tarih: {new Date(item.timestamp).toLocaleString('tr-TR')}
                 </Text>
-              </View>
+              </TouchableOpacity>
             ))}
           </View>
         )}
@@ -316,5 +437,47 @@ const styles = StyleSheet.create({
     color: '#fff',
     textAlign: 'center',
     fontSize: 14,
+  },
+  selectionControls: {
+    flexDirection: 'row',
+    marginBottom: 15,
+  },
+  selectionBtn: {
+    flex: 1,
+    backgroundColor: '#0f3460',
+    padding: 12,
+    borderRadius: 10,
+    marginRight: 10,
+  },
+  selectionBtnActive: {
+    backgroundColor: '#e94560',
+  },
+  selectionBtnText: {
+    color: '#fff',
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  deleteSelectedBtn: {
+    flex: 1,
+    backgroundColor: '#ef4444',
+    padding: 12,
+    borderRadius: 10,
+  },
+  deleteSelectedBtnText: {
+    color: '#fff',
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  selectedCard: {
+    borderColor: '#e94560',
+    borderWidth: 2,
+  },
+  selectionIndicator: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    fontSize: 20,
   },
 });

@@ -1,16 +1,10 @@
 {
   "expo": {
-    "name": "FocusFlow - Pomodoro",
+    "name": "FocusFlow",
     "slug": "focusflow-pomodoro",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#1a1a2e"
-    },
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -19,33 +13,27 @@
       "bundleIdentifier": "com.focusflow.pomodoro"
     },
     "android": {
+      "package": "com.focusflow.pomodoro",
+      "versionCode": 1,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#1a1a2e"
       },
-      "package": "com.focusflow.pomodoro",
       "permissions": [
         "NOTIFICATIONS",
-        "VIBRATE"
+        "VIBRATE",
+        "INTERNET",
+        "ACCESS_NETWORK_STATE"
       ]
     },
     "web": {
-      "favicon": "./assets/icon.png",
       "bundler": "metro"
     },
-    "plugins": [
-      [
-        "expo-notifications",
-        {
-          "icon": "./assets/notification-icon.png",
-          "color": "#e94560"
-        }
-      ]
-    ],
+    "plugins": [],
     "extra": {
       "eas": {
-        "projectId": "2b5820bd-8c91-4501-ab2a-7e644f0979b8"
+        "projectId": "e932be1b-6d15-47cb-affd-383d6d83eb51"
       }
-    }
+    },
+    "owner": "ahmetkagandayannn"
   }
 }

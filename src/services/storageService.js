@@ -1,10 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import apiService from './apiService';
 
 class StorageService {
   async getTimeFormat() {
     try {
-      const format = await AsyncStorage.getItem('timeFormat');
-      return format || 'minutes';
+      const user = await AsyncStorage.getItem('currentUser');
+      if (!user) return 'minutes';
+      
+      const userId = JSON.parse(user).id;
+      const response = await apiService.getSettings(userId);
+      
+      return response.success ? response.settings.time_format : 'minutes';
     } catch (error) {
       console.error('Zaman formatı alınamadı:', error);
       return 'minutes';
@@ -16,7 +22,7 @@ class StorageService {
       case 'seconds':
         return Math.round(minutes * 60);
       case 'hours':
-        return Math.round((minutes / 60) * 10) / 10; // 1 ondalık basamak
+        return Math.round((minutes / 60) * 10) / 10;
       case 'minutes':
       default:
         return minutes;
@@ -34,14 +40,20 @@ class StorageService {
 
   async savePomodoro(pomodoroData) {
     try {
-      const history = await this.getPomodoroHistory();
-      history.push({
-        ...pomodoroData,
-        timestamp: Date.now()
-      });
-      await AsyncStorage.setItem('pomodoroHistory', JSON.stringify(history));
+      const user = await AsyncStorage.getItem('currentUser');
+      if (!user) return;
+      
+      const userId = JSON.parse(user).id;
+      
+      await apiService.savePomodoro(
+        userId,
+        pomodoroData.template,
+        pomodoroData.duration,
+        true,
+        false
+      );
+      
       console.log('Pomodoro kaydedildi:', pomodoroData);
-      console.log('Toplam geçmiş:', history.length);
     } catch (error) {
       console.error('Pomodoro kaydedilemedi:', error);
     }
@@ -49,13 +61,19 @@ class StorageService {
 
   async savePartialPomodoro(pomodoroData) {
     try {
-      const history = await this.getPomodoroHistory();
-      history.push({
-        ...pomodoroData,
-        timestamp: Date.now(),
-        partial: true
-      });
-      await AsyncStorage.setItem('pomodoroHistory', JSON.stringify(history));
+      const user = await AsyncStorage.getItem('currentUser');
+      if (!user) return;
+      
+      const userId = JSON.parse(user).id;
+      
+      await apiService.savePomodoro(
+        userId,
+        pomodoroData.template,
+        pomodoroData.duration,
+        false,
+        true
+      );
+      
       console.log('Kısmi pomodoro kaydedildi:', pomodoroData);
     } catch (error) {
       console.error('Kısmi pomodoro kaydedilemedi:', error);
@@ -64,8 +82,13 @@ class StorageService {
 
   async getPomodoroHistory() {
     try {
-      const data = await AsyncStorage.getItem('pomodoroHistory');
-      return data ? JSON.parse(data) : [];
+      const user = await AsyncStorage.getItem('currentUser');
+      if (!user) return [];
+      
+      const userId = JSON.parse(user).id;
+      const response = await apiService.getPomodoroHistory(userId);
+      
+      return response.success ? response.history : [];
     } catch (error) {
       console.error('Geçmiş yüklenemedi:', error);
       return [];
@@ -74,36 +97,33 @@ class StorageService {
 
   async getStatistics() {
     try {
-      const history = await this.getPomodoroHistory();
+      const user = await AsyncStorage.getItem('currentUser');
+      if (!user) return {
+        completedPomodoros: 0,
+        totalMinutes: 0,
+        streak: 0,
+        todayCount: 0
+      };
       
-      const completedPomodoros = history.length;
-      const totalMinutes = history.reduce((sum, p) => sum + p.duration, 0);
+      const userId = JSON.parse(user).id;
+      const response = await apiService.getStatistics(userId);
       
-      const today = new Date().setHours(0, 0, 0, 0);
-      const todayPomodoros = history.filter(p => p.timestamp >= today);
-      
-      let streak = 0;
-      let currentDate = new Date().setHours(0, 0, 0, 0);
-      
-      while (true) {
-        const dayPomodoros = history.filter(p => {
-          const pDate = new Date(p.timestamp).setHours(0, 0, 0, 0);
-          return pDate === currentDate;
-        });
+      if (response.success) {
+        // Streak bilgisini de al
+        const streakResponse = await apiService.getStreak(userId);
+        const streak = streakResponse.success ? streakResponse.streak.currentStreak : 0;
         
-        if (dayPomodoros.length > 0) {
-          streak++;
-          currentDate -= 86400000;
-        } else {
-          break;
-        }
+        return {
+          ...response.statistics,
+          streak
+        };
       }
-
+      
       return {
-        completedPomodoros,
-        totalMinutes,
-        streak,
-        todayCount: todayPomodoros.length
+        completedPomodoros: 0,
+        totalMinutes: 0,
+        streak: 0,
+        todayCount: 0
       };
     } catch (error) {
       console.error('İstatistikler hesaplanamadı:', error);
