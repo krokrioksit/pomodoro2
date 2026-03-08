@@ -24,6 +24,7 @@ export default function LoginScreen({ navigation }) {
       return;
     }
 
+    // Kayıt modundaki ek kontroller
     if (!isLogin) {
       // Kullanıcı adı kontrolü
       if (!username) {
@@ -52,7 +53,8 @@ export default function LoginScreen({ navigation }) {
     }
 
     try {
-      if (!isLogin) {
+      if (isLogin) {
+        // Giriş
         const result = await authService.login(email, password);
         if (result.success) {
           navigation.replace('Home');
@@ -60,7 +62,8 @@ export default function LoginScreen({ navigation }) {
           alert('Hata: ' + result.message);
         }
       } else {
-        const result = await authService.register(email, password, username);
+        // Kayıt
+        const result = await authService.register(email, password, username, kvkkAccepted);
         if (result.success) {
           alert('Başarılı: Hesap oluşturuldu!');
           navigation.replace('Home');

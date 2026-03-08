@@ -5,5 +5,4 @@
 // export const SERVER_URL = 'http://localhost:3001';
 
 // NOT: Mobil cihazdan test ediyorsanız bilgisayarınızın IP adresini kullanın
-const YOUR_COMPUTER_IP = '192.168.1.101'; // ipconfig komutundan alındı
-export const SERVER_URL = `http://${YOUR_COMPUTER_IP}:3001`;
+export const SERVER_URL = 'https://jubilant-appreciation-production-0b5b.up.railway.app';
